@@ -1,0 +1,7 @@
+httpx==0.28.1
+pydantic==2.10.4
+pydantic-settings==2.7.1
+datasets==3.2.0
+ragas==0.2.10
+langchain-openai==0.2.14
+langfuse==2.57.4

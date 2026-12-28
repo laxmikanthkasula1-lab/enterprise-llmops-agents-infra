@@ -1,0 +1,14 @@
+[
+  {
+    "question": "How is enterprise LLM traffic routed and protected against model outages?",
+    "ground_truth": "Enterprise LLM traffic routes through the internal LiteLLM AI Gateway on ECS Fargate with automatic fallback routing, Redis caching, Cognito authentication, and Bedrock Guardrails."
+  },
+  {
+    "question": "How does the hybrid retrieval pipeline combine semantic and keyword search?",
+    "ground_truth": "The hybrid retrieval pipeline combines pgvector cosine similarity search and PostgreSQL tsvector full-text search using Reciprocal Rank Fusion (RRF) with optional reranking."
+  },
+  {
+    "question": "Where are multi-step agent traces and latency metrics recorded?",
+    "ground_truth": "Multi-step LangGraph agent traces, tool execution spans, and latency metrics are exported via OpenTelemetry OTLP to the OpenTelemetry Collector and self-hosted Langfuse."
+  }
+]

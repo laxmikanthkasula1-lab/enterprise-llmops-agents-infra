@@ -21,3 +21,7 @@ output "agent_alb_dns_name" {
 output "agent_ecr_url" {
   value = module.agent_runtime.agent_ecr_url
 }
+
+output "eval_ecr_url" {
+  value = module.eval_pipeline.eval_ecr_url
+}

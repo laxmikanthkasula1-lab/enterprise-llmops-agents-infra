@@ -1,0 +1,81 @@
+name: Ragas Agent Quality Gate
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: us-east-1
+  ECS_CLUSTER: ent-llmops-prod-cluster
+  TASK_FAMILY: ent-llmops-prod-eval-runner
+  LOG_GROUP: /ecs/ent-llmops-prod-eval-runner
+
+jobs:
+  ragas-eval:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_GHA_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push eval-runner image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        run: |
+          docker build -t "$ECR_REGISTRY/$TASK_FAMILY:${{ github.sha }}" ./src/eval-runner
+          docker tag "$ECR_REGISTRY/$TASK_FAMILY:${{ github.sha }}" "$ECR_REGISTRY/$TASK_FAMILY:latest"
+          docker push "$ECR_REGISTRY/$TASK_FAMILY:${{ github.sha }}"
+          docker push "$ECR_REGISTRY/$TASK_FAMILY:latest"
+
+      - name: Run Ragas Quality Gate inside Private VPC (Fargate)
+        run: |
+          SUBNETS=$(aws ssm get-parameter \
+            --name "/platform/ai-gateway/prod/private_app_subnet_ids" \
+            --query "Parameter.Value" \
+            --output text)
+
+          SG_ID=$(aws ec2 describe-security-groups \
+            --filters "Name=group-name,Values=ent-llmops-prod-eval-runner-sg" \
+            --query "SecurityGroups[0].GroupId" \
+            --output text)
+
+          TASK_ARN=$(aws ecs run-task \
+            --cluster "$ECS_CLUSTER" \
+            --task-definition "$TASK_FAMILY" \
+            --launch-type FARGATE \
+            --network-configuration "awsvpcConfiguration={subnets=[$SUBNETS],securityGroups=[$SG_ID],assignPublicIp=DISABLED}" \
+            --query "tasks[0].taskArn" \
+            --output text)
+
+          echo "Started Ragas Eval Fargate Task: $TASK_ARN"
+          aws ecs wait tasks-stopped --cluster "$ECS_CLUSTER" --tasks "$TASK_ARN"
+
+          TASK_ID="${TASK_ARN##*/}"
+          aws logs get-log-events \
+            --log-group-name "$LOG_GROUP" \
+            --log-stream-name "ragas/eval-runner/$TASK_ID" \
+            --query "events[].message" \
+            --output text
+
+          EXIT_CODE=$(aws ecs describe-tasks \
+            --cluster "$ECS_CLUSTER" \
+            --tasks "$TASK_ARN" \
+            --query "tasks[0].containers[0].exitCode" \
+            --output text)
+
+          echo "Ragas container exit code: $EXIT_CODE"
+          exit "$EXIT_CODE"
