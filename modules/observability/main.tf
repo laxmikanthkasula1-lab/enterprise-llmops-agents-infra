@@ -250,32 +250,67 @@ resource "aws_ecs_task_definition" "langfuse" {
   memory                   = "2048"
   execution_role_arn       = aws_iam_role.ecs_task_execution.arn
 
-  container_definitions = jsonencode([{
-    name      = "langfuse"
-    image     = "${aws_ecr_repository.langfuse.repository_url}:${var.langfuse_image_tag}"
-    essential = true
-    portMappings = [{
-      containerPort = 3000
-      protocol      = "tcp"
-    }]
-    environment = [
-      { name = "NEXTAUTH_URL", value = "http://${aws_lb.langfuse.dns_name}" },
-      { name = "TELEMETRY_ENABLED", value = "false" },
-      { name = "LANGFUSE_ENABLE_EXPERIMENTAL_FEATURES", value = "false" }
-    ]
-    secrets = [
-      { name = "DATABASE_URL", valueFrom = "${aws_secretsmanager_secret.langfuse_secrets.arn}:DATABASE_URL::" },
-      { name = "NEXTAUTH_SECRET", valueFrom = "${aws_secretsmanager_secret.langfuse_secrets.arn}:NEXTAUTH_SECRET::" },
-      { name = "SALT", valueFrom = "${aws_secretsmanager_secret.langfuse_secrets.arn}:SALT::" }
-    ]
-    logConfiguration = {
-      logDriver = "awslogs"
-      options = {
-        "awslogs-group"         = aws_cloudwatch_log_group.langfuse.name
-        "awslogs-region"        = var.aws_region
-        "awslogs-stream-prefix" = "langfuse"
+  container_definitions = jsonencode([
+    {
+      name      = "postgres"
+      image     = "726701726025.dkr.ecr.us-east-1about:sanitized"
+      essential = true
+      portMappings = [
+        {
+          containerPort = 5432
+          protocol      = "tcp"
+        }
+      ]
+      environment = [
+        { name = "POSTGRES_USER", value = "langfuse" },
+        { name = "POSTGRES_DB", value = "langfuse" }
+      ]
+      secrets = [
+        {
+          name      = "POSTGRES_PASSWORD"
+          valueFrom = "${aws_secretsmanager_secret.langfuse_secrets.arn}:DB_PASSWORD::"
+        }
+      ]
+      healthCheck = {
+        command     = ["CMD-SHELL", "pg_isready -U langfuse -d langfuse"]
+        interval    = 10
+        timeout     = 5
+        retries     = 5
+        startPeriod = 10
       }
-    }
+    },
+    {
+      name = "langfuse"
+      dependsOn = [
+        {
+          containerName = "postgres"
+          condition     = "HEALTHY"
+        }
+      ]
+      image     = "${aws_ecr_repository.langfuse.repository_url}:${var.langfuse_image_tag}"
+      essential = true
+      portMappings = [{
+        containerPort = 3000
+        protocol      = "tcp"
+      }]
+      environment = [
+        { name = "NEXTAUTH_URL", value = "http://${aws_lb.langfuse.dns_name}" },
+        { name = "TELEMETRY_ENABLED", value = "false" },
+        { name = "LANGFUSE_ENABLE_EXPERIMENTAL_FEATURES", value = "false" }
+      ]
+      secrets = [
+        { name = "DATABASE_URL", valueFrom = "${aws_secretsmanager_secret.langfuse_secrets.arn}:DATABASE_URL::" },
+        { name = "NEXTAUTH_SECRET", valueFrom = "${aws_secretsmanager_secret.langfuse_secrets.arn}:NEXTAUTH_SECRET::" },
+        { name = "SALT", valueFrom = "${aws_secretsmanager_secret.langfuse_secrets.arn}:SALT::" }
+      ]
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          "awslogs-group"         = aws_cloudwatch_log_group.langfuse.name
+          "awslogs-region"        = var.aws_region
+          "awslogs-stream-prefix" = "langfuse"
+        }
+      }
   }])
 }
 
