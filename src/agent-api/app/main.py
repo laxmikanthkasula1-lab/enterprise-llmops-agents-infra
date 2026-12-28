@@ -45,7 +45,7 @@ async def invoke_agent(req: InvokeRequest):
             }
         )
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Agent execution failed: {exc}") from exc
+        raise HTTPException(status_code=502, detail=f"Agent execution failed: {repr(exc)}") from exc
 
     latency = dict(result.get("latency_ms", {}))
     latency["total_ms"] = round((time.perf_counter() - t0) * 1000, 2)
