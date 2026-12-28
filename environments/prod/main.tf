@@ -46,3 +46,13 @@ module "eval_pipeline" {
   langfuse_alb_dns_name         = module.observability.langfuse_alb_dns_name
   langfuse_secrets_arn          = module.observability.langfuse_secrets_arn
 }
+
+module "dashboards" {
+  source = "../../modules/dashboards"
+
+  name_prefix             = "ent-llmops-${var.environment}"
+  aws_region              = var.aws_region
+  ecs_cluster_name        = module.observability.ecs_cluster_name
+  agent_alb_arn_suffix    = module.agent_runtime.agent_alb_arn_suffix
+  langfuse_alb_arn_suffix = module.observability.langfuse_alb_arn_suffix
+}

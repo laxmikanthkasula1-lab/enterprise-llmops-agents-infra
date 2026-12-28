@@ -24,3 +24,7 @@ output "otel_internal_endpoint" {
 output "langfuse_secrets_arn" {
   value = aws_secretsmanager_secret.langfuse_secrets.arn
 }
+
+output "langfuse_alb_arn_suffix" {
+  value = aws_lb.langfuse.arn_suffix
+}

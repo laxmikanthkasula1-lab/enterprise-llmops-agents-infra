@@ -25,3 +25,7 @@ output "agent_ecr_url" {
 output "eval_ecr_url" {
   value = module.eval_pipeline.eval_ecr_url
 }
+
+output "cloudwatch_dashboard_name" {
+  value = module.dashboards.dashboard_name
+}

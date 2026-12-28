@@ -9,3 +9,7 @@ output "agent_alb_dns_name" {
 output "agent_service_name" {
   value = aws_ecs_service.agent_api.name
 }
+
+output "agent_alb_arn_suffix" {
+  value = aws_lb.agent.arn_suffix
+}
