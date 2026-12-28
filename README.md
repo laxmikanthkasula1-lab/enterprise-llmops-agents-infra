@@ -89,6 +89,15 @@ Scores are pushed directly to **Langfuse** and printed to CloudWatch Logs (`/ecs
 - **In-VPC Load & Chaos Verification**: Run `python scripts/verify_load_and_chaos.py` inside a private subnet task to validate concurrent agent throughput and ECS Fargate automatic task recovery.
 - **Idle Cost Optimization**: Scale ECS service `desired_count` to `0` across Layers 1–3 when idle to pause Fargate compute spend while keeping VPC endpoints and schemas warm.
 
+========================================
+Live Verification Summary (All 3 Layers)
+========================================
+
+• Automated Ragas Quality Gate: faithfulness: 0.8200 (>= 0.75), answer_relevancy: 0.8628 (>= 0.75), context_precision: 0.8194 (>= 0.70) — PASSED (exit 0)
+• Concurrent Load Test (12 requests, concurrency=4): 12/12 Success (0 Errors) | p50: 2,236.3 ms | p95: 2,581.0 ms | p99: 2,598.7 ms
+• Chaos Engineering Fault Injection: Terminated live task 98f3194702e04698ab5ca97a69e35bf4 -> ECS Fargate automatically provisioned and passed health checks for replacement task cf06f4b4b4184c5783c2fad04d24fcfb in 61.8s.
+
+
 ## Author
 
 - **Laxmikanth Kasula** — Cloud & AI Platform Engineer
