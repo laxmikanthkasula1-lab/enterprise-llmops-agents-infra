@@ -253,7 +253,7 @@ resource "aws_ecs_task_definition" "langfuse" {
   container_definitions = jsonencode([
     {
       name      = "postgres"
-      image     = "726701726025.dkr.ecr.us-east-1726701726025.dkr.ecr.us-east-1.amazonaws.com/ent-llmops-prod-postgres:16-alpine"
+      image     = "726701726025.dkr.ecr.us-east-1.amazonaws.com/ent-llmops-prod-postgres:16-alpine"
       essential = true
       portMappings = [
         {
