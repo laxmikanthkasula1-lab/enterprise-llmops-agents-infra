@@ -13,3 +13,11 @@ output "langfuse_alb_dns_name" {
 output "otel_internal_endpoint" {
   value = module.observability.otel_internal_endpoint
 }
+
+output "agent_alb_dns_name" {
+  value = module.agent_runtime.agent_alb_dns_name
+}
+
+output "agent_ecr_url" {
+  value = module.agent_runtime.agent_ecr_url
+}

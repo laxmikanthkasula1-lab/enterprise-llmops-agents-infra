@@ -1,4 +1,3 @@
-#### `modules/observability/outputs.tf`
 output "ecs_cluster_id" {
   value = aws_ecs_cluster.main.id
 }
@@ -21,4 +20,7 @@ output "langfuse_alb_dns_name" {
 
 output "otel_internal_endpoint" {
   value = "http://otel-collector.llmops.${var.environment}.internal:4318"
+}
+output "langfuse_secrets_arn" {
+  value = aws_secretsmanager_secret.langfuse_secrets.arn
 }
