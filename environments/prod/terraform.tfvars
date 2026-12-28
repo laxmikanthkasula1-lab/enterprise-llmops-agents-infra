@@ -1,0 +1,5 @@
+aws_region               = "us-east-1"
+environment              = "prod"
+project_prefix           = "ent-llmops"
+langfuse_image_tag       = "2"
+otel_collector_image_tag = "0.116.1"

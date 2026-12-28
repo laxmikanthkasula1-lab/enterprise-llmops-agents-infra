@@ -1,0 +1,9 @@
+variable "project_prefix" { type = string }
+variable "environment" { type = string }
+variable "aws_region" { type = string }
+variable "vpc_id" { type = string }
+variable "vpc_cidr" { type = string }
+variable "private_app_subnet_ids" { type = list(string) }
+variable "private_data_subnet_ids" { type = list(string) }
+variable "langfuse_image_tag" { type = string }
+variable "otel_collector_image_tag" { type = string }
