@@ -102,3 +102,91 @@ Live Verification Summary (All 3 Layers)
 
 - **Laxmikanth Kasula** — Cloud & AI Platform Engineer
 - **GitHub**: [laxmikanthkasula1-lab](https://github.com)
+
+## End-to-End 3-Repo Request & Observability Flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Internal Client / CI Gate
+    participant AgentALB as Agent ALB (Layer 3)
+    participant Agent as LangGraph Agent (Fargate)
+    participant RAG as Retrieval API (Layer 2)
+    participant PG as RDS pgvector + tsvector
+    participant GW as LiteLLM Gateway (Layer 1)
+    participant Redis as ElastiCache Redis
+    participant BR as Bedrock Guardrails
+    participant OTEL as OTEL Collector (Cloud Map)
+    participant LF as Self-Hosted Langfuse
+
+    Client->>AgentALB: POST /v1/agent/invoke
+    AgentALB->>Agent: Forward query & top_k
+    Agent->>Agent: plan_query (intent & retrieval check)
+
+    rect rgb(235, 245, 255)
+        Note over Agent,PG: Layer 2: Hybrid RAG Retrieval
+        Agent->>RAG: POST /v1/retrieve
+        RAG->>RAG: Embed query (BAAI/bge-large-en-v1.5)
+        RAG->>PG: Cosine HNSW + GIN tsvector RRF
+        PG-->>RAG: Top-K ranked chunks
+        RAG-->>Agent: Grounded contexts + scores
+    end
+
+    rect rgb(240, 253, 244)
+        Note over Agent,BR: Layer 1: AI Gateway & FinOps
+        Agent->>GW: POST /v1/chat/completions
+        GW->>Redis: Lookup prompt cache
+        alt Cache Hit
+            Redis-->>GW: Cached completion
+        else Cache Miss
+            GW->>BR: InvokeModel + ApplyGuardrail
+            BR-->>GW: Masked, grounded response
+            GW->>Redis: Store response in cache
+        end
+        GW-->>Agent: Synthesized answer + citations
+    end
+
+    par Async Telemetry Export
+        Agent->>OTEL: Export OTLP HTTP spans (:4318)
+        OTEL->>LF: Persist traces & latency metrics
+    end
+
+    Agent-->>Client: HTTP 200 OK (answer, contexts, trace_id)
+```
+
+## Automated Ragas CI Quality Gate Flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Dev as Pull Request (GitHub)
+    participant GHA as GitHub Actions (OIDC)
+    participant ECR as Amazon ECR
+    participant Fargate as Ragas Eval Task (Private VPC)
+    participant Agent as LangGraph Agent ALB
+    participant GW as LiteLLM Judge (Layer 1)
+    participant LF as Self-Hosted Langfuse
+
+    Dev->>GHA: Open / update PR to main
+    GHA->>ECR: Build & push eval-runner image
+    GHA->>Fargate: aws ecs run-task (private subnets)
+    Fargate->>Fargate: Load golden_dataset.json
+
+    loop For Each Golden Query
+        Fargate->>Agent: POST /v1/agent/invoke
+        Agent-->>Fargate: Answer, retrieved_contexts, trace_id
+    end
+
+    Fargate->>GW: Score Faithfulness, Relevancy & Precision
+    GW-->>Fargate: Ragas metric scores
+    Fargate->>LF: Push per-trace Ragas scores
+    Fargate->>Fargate: Validate scores >= thresholds (0.75 / 0.70)
+
+    alt Any Metric Below Threshold or NaN
+        Fargate-->>GHA: Exit Code 1 (Logs in CloudWatch)
+        GHA-->>Dev: Block PR Merge (Quality Gate FAILED)
+    else All Metrics Pass
+        Fargate-->>GHA: Exit Code 0 (Scorecard Logged)
+        GHA-->>Dev: Approve Check (Quality Gate PASSED)
+    end
+```
