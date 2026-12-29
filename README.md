@@ -127,7 +127,6 @@ Scores are pushed directly to **Langfuse** and printed to CloudWatch Logs (`/ecs
 - **Idle Cost Optimization**: Scale ECS service `desired_count` to `0` across Layers 1–3 when idle to pause Fargate compute spend while keeping VPC endpoints and schemas warm.
 
 ## Live Verification Summary (All 3 Layers)
-===========================================
 
 • Automated Ragas Quality Gate: faithfulness: 0.8200 (>= 0.75), answer_relevancy: 0.8628 (>= 0.75), context_precision: 0.8194 (>= 0.70) — PASSED (exit 0)
 • Concurrent Load Test (12 requests, concurrency=4): 12/12 Success (0 Errors) | p50: 2,236.3 ms | p95: 2,581.0 ms | p99: 2,598.7 ms
