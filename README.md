@@ -46,6 +46,43 @@ flowchart TB
     EVAL -->|"Push Ragas Scores"| LF_ALB
 ```
 
+## Automated Ragas CI Quality Gate Flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Dev as Pull Request (GitHub)
+    participant GHA as GitHub Actions (OIDC)
+    participant ECR as Amazon ECR
+    participant Fargate as Ragas Eval Task (Private VPC)
+    participant Agent as LangGraph Agent ALB
+    participant GW as LiteLLM Judge (Layer 1)
+    participant LF as Self-Hosted Langfuse
+
+    Dev->>GHA: Open / update PR to main
+    GHA->>ECR: Build & push eval-runner image
+    GHA->>Fargate: aws ecs run-task (private subnets)
+    Fargate->>Fargate: Load golden_dataset.json
+
+    loop For Each Golden Query
+        Fargate->>Agent: POST /v1/agent/invoke
+        Agent-->>Fargate: Answer, retrieved_contexts, trace_id
+    end
+
+    Fargate->>GW: Score Faithfulness, Relevancy & Precision
+    GW-->>Fargate: Ragas metric scores
+    Fargate->>LF: Push per-trace Ragas scores
+    Fargate->>Fargate: Validate scores >= thresholds (0.75 / 0.70)
+
+    alt Any Metric Below Threshold or NaN
+        Fargate-->>GHA: Exit Code 1 (Logs in CloudWatch)
+        GHA-->>Dev: Block PR Merge (Quality Gate FAILED)
+    else All Metrics Pass
+        Fargate-->>GHA: Exit Code 0 (Scorecard Logged)
+        GHA-->>Dev: Approve Check (Quality Gate PASSED)
+    end
+```
+
 ## Platform Layers & Cross-Repo Contracts
 
 1. **Layer 1 — `enterprise-ai-gateway-infra`**: Air-gapped VPC (`10.20.0.0/16`), VPC Interface Endpoints (ECR, Secrets Manager, CloudWatch Logs), LiteLLM on ECS Fargate with model fallback, Redis cache, Cognito auth, and Guardrails.
@@ -98,10 +135,7 @@ Live Verification Summary (All 3 Layers)
 • Chaos Engineering Fault Injection: Terminated live task 98f3194702e04698ab5ca97a69e35bf4 -> ECS Fargate automatically provisioned and passed health checks for replacement task cf06f4b4b4184c5783c2fad04d24fcfb in 61.8s.
 
 
-## Author
 
-- **Laxmikanth Kasula** — Cloud & AI Platform Engineer
-- **GitHub**: [laxmikanthkasula1-lab](https://github.com)
 
 ## End-to-End 3-Repo Request & Observability Flow
 
@@ -154,39 +188,7 @@ sequenceDiagram
     Agent-->>Client: HTTP 200 OK (answer, contexts, trace_id)
 ```
 
-## Automated Ragas CI Quality Gate Flow
+## Author
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Dev as Pull Request (GitHub)
-    participant GHA as GitHub Actions (OIDC)
-    participant ECR as Amazon ECR
-    participant Fargate as Ragas Eval Task (Private VPC)
-    participant Agent as LangGraph Agent ALB
-    participant GW as LiteLLM Judge (Layer 1)
-    participant LF as Self-Hosted Langfuse
-
-    Dev->>GHA: Open / update PR to main
-    GHA->>ECR: Build & push eval-runner image
-    GHA->>Fargate: aws ecs run-task (private subnets)
-    Fargate->>Fargate: Load golden_dataset.json
-
-    loop For Each Golden Query
-        Fargate->>Agent: POST /v1/agent/invoke
-        Agent-->>Fargate: Answer, retrieved_contexts, trace_id
-    end
-
-    Fargate->>GW: Score Faithfulness, Relevancy & Precision
-    GW-->>Fargate: Ragas metric scores
-    Fargate->>LF: Push per-trace Ragas scores
-    Fargate->>Fargate: Validate scores >= thresholds (0.75 / 0.70)
-
-    alt Any Metric Below Threshold or NaN
-        Fargate-->>GHA: Exit Code 1 (Logs in CloudWatch)
-        GHA-->>Dev: Block PR Merge (Quality Gate FAILED)
-    else All Metrics Pass
-        Fargate-->>GHA: Exit Code 0 (Scorecard Logged)
-        GHA-->>Dev: Approve Check (Quality Gate PASSED)
-    end
-```
+- **Laxmikanth Kasula** — Cloud & AI Platform Engineer
+- **GitHub**: [laxmikanthkasula1-lab](https://github.com)
